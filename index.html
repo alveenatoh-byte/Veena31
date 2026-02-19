@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minimal Binary Tree</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #fcfcfc;
+            --node-bg: #ffffff;
+            --node-stroke: #ffcfd2; /* ชมพูพาสเทล */
+            --text-color: #6d6d6d;
+            --link-color: #e0e0e0;
+            --accent-color: #b9fbc0; /* เขียวพาสเทล */
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            background-color: var(--bg-color);
+            font-family: 'Kanit', sans-serif;
+            overflow: hidden;
+        }
+
+        h2 {
+            color: var(--text-color);
+            font-weight: 300;
+            letter-spacing: 1px;
+            margin-bottom: 20px;
+        }
+
+        /* ส่วนจัดวาง Tree */
+        #tree-container {
+            width: 100%;
+            height: 70vh;
+            display: flex;
+            justify-content: center;
+        }
+
+        svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* สไตล์ของเส้นเชื่อม (ใช้เส้นโค้ง) */
+        .link {
+            fill: none;
+            stroke: var(--link-color);
+            stroke-width: 2px;
+            transition: all 0.5s ease;
+        }
+
+        /* สไตล์ของวงกลม Node */
+        .node-circle {
+            fill: var(--node-bg);
+            stroke: var(--node-stroke);
+            stroke-width: 3px;
+            filter: drop-shadow(0px 4px 6px rgba(0,0,0,0.05));
+            transition: all 0.3s ease;
+        }
+
+        .node:hover .node-circle {
+            stroke: var(--accent-color);
+            transform: scale(1.1);
+            filter: drop-shadow(0px 6px 10px rgba(0,0,0,0.1));
+            cursor: pointer;
+        }
+
+        .node-text {
+            font-size: 14px;
+            fill: var(--text-color);
+            pointer-events: none;
+            text-anchor: middle;
+            dominant-baseline: middle;
+        }
+
+        /* ปุ่มกดแบบมินิมอล */
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            padding: 8px 15px;
+            border: 1px solid #eee;
+            border-radius: 20px;
+            outline: none;
+            font-family: 'Kanit', sans-serif;
+            color: var(--text-color);
+        }
+
+        button {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 20px;
+            background-color: var(--node-stroke);
+            color: white;
+            cursor: pointer;
+            font-family: 'Kanit', sans-serif;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background-color: #ffb1b6;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>My Minimal Tree</h2>
+
+    <div id="tree-container">
+        <svg id="tree-svg">
+            <g id="links-group"></g>
+            <g id="nodes-group"></g>
+        </svg>
+    </div>
+
+    <div class="controls">
+        <input type="number" id="node-value" placeholder="ใส่ตัวเลข...">
+        <button onclick="addNode()">เพิ่ม Node</button>
+        <button onclick="resetTree()" style="background:#eee; color:#999;">ล้างทั้งหมด</button>
+    </div>
+
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script>
+        let treeData = null;
+
+        const width = window.innerWidth;
+        const height = window.innerHeight * 0.7;
+        const svg = d3.select("#tree-svg");
+        const linksGroup = d3.select("#links-group");
+        const nodesGroup = d3.select("#nodes-group");
+
+        // ฟังก์ชันสร้าง Tree Data เบื้องต้น
+        function addNode() {
+            const val = document.getElementById('node-value').value;
+            if (!val) return;
+            
+            const newNode = { name: val, children: [] };
+            
+            if (!treeData) {
+                treeData = newNode;
+            } else {
+                insertNode(treeData, newNode);
+            }
+            
+            update(treeData);
+            document.getElementById('node-value').value = '';
+        }
+
+        function insertNode(parent, newNode) {
+            if (parent.children.length < 2) {
+                parent.children.push(newNode);
+            } else {
+                // สุ่มลงไปชั้นถัดไป (เพื่อการสาธิต)
+                const index = Math.floor(Math.random() * 2);
+                insertNode(parent.children[index], newNode);
+            }
+        }
+
+        function resetTree() {
+            treeData = null;
+            linksGroup.selectAll("*").remove();
+            nodesGroup.selectAll("*").remove();
+        }
+
+        function update(data) {
+            const root = d3.hierarchy(data);
+            const treeLayout = d3.tree().size([width - 100, height - 100]);
+            treeLayout(root);
+
+            // วาดเส้นเชื่อมแบบโค้ง (Diagonal)
+            const links = linksGroup.selectAll(".link")
+                .data(root.links());
+
+            links.enter().append("path")
+                .attr("class", "link")
+                .merge(links)
+                .attr("d", d3.linkVertical()
+                    .x(d => d.x + 50)
+                    .y(d => d.y + 50));
+
+            links.exit().remove();
+
+            // วาด Node
+            const nodes = nodesGroup.selectAll(".node")
+                .data(root.descendants());
+
+            const nodeEnter = nodes.enter().append("g")
+                .attr("class", "node")
+                .attr("transform", d => `translate(${d.x + 50},${d.y + 50})`);
+
+            nodeEnter.append("circle")
+                .attr("class", "node-circle")
+                .attr("r", 20);
+
+            nodeEnter.append("text")
+                .attr("class", "node-text")
+                .text(d => d.data.name);
+
+            nodes.merge(nodeEnter)
+                .transition()
+                .duration(500)
+                .attr("transform", d => `translate(${d.x + 50},${d.y + 50})`);
+
+            nodes.exit().remove();
+        }
+
+        // ตัวอย่างข้อมูลเริ่มต้น
+        treeData = {
+            name: "Root",
+            children: [
+                { name: "Child A", children: [] },
+                { name: "Child B", children: [] }
+            ]
+        };
+        update(treeData);
+
+    </script>
+</body>
+</html>
